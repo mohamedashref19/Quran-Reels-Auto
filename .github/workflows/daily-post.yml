@@ -2,6 +2,11 @@ name: Daily Quran Reel Automation
 
 on:
   workflow_dispatch: # زر لتشغيل السكربت يدوياً للتجربة
+    inputs:
+      tiktok_only:
+        description: "تجربة النشر على تيك توك فقط (بدون فيسبوك/إنستجرام أو تعديل العداد)؟"
+        type: boolean
+        default: false
   repository_dispatch:
     types: [trigger-quran-reels]
 
@@ -51,9 +56,11 @@ jobs:
           MAKE_WEBHOOK_SECRET: ${{ secrets.MAKE_WEBHOOK_SECRET }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           BUFFER_TIKTOK_CHANNEL_ID: ${{ secrets.BUFFER_TIKTOK_CHANNEL_ID }}
+          TIKTOK_ONLY: ${{ inputs.tiktok_only || false }}
         run: node index.js
 
       - name: Commit and Push Updated Ayah Number
+        if: ${{ inputs.tiktok_only != true && inputs.tiktok_only != 'true' }}
         run: |
           git config --global user.name 'GitHub Actions'
           git config --global user.email 'actions@github.com'

@@ -7,134 +7,18 @@ const ffmpeg = require("fluent-ffmpeg");
 const ffmpegStatic = require("ffmpeg-static");
 const ffprobeStatic = require("ffprobe-static");
 const { publishToTikTok } = require("./tiktokPublisher");
+const {
+  USE_CUSTOM_TEXT,
+  RECITERS,
+  OUTRO_TEXT,
+  CAPTION_CONFIG,
+  SURAH_NAMES,
+  DAILY_AYAHS,
+} = require("./constants");
 
 // تعريف مسارات أدوات المونتاج
 ffmpeg.setFfmpegPath(ffmpegStatic);
 ffmpeg.setFfprobePath(ffprobeStatic.path);
-
-// لو خليتها true هيعرض النص المختصر المكتوب في dailyAyahs
-// لو خليتها false (الأفضل للصوت) هيعرض نص الآية الكامل المطابق لتلاوة الشيخ
-const USE_CUSTOM_TEXT = false;
-
-// ==========================================
-// خريطة أسماء سور القرآن الكريم (1 إلى 114)
-// ==========================================
-const SURAH_NAMES = [
-  "الفاتحة",
-  "البقرة",
-  "آل عمران",
-  "النساء",
-  "المائدة",
-  "الأنعام",
-  "الأعراف",
-  "الأنفال",
-  "التوبة",
-  "يونس",
-  "هود",
-  "يوسف",
-  "الرعد",
-  "إبراهيم",
-  "الحجر",
-  "النحل",
-  "الإسراء",
-  "الكهف",
-  "مريم",
-  "طه",
-  "الأنبياء",
-  "الحج",
-  "المؤمنون",
-  "النور",
-  "الفرقان",
-  "الشعراء",
-  "النمل",
-  "القصص",
-  "العنكبوت",
-  "الروم",
-  "لقمان",
-  "السجدة",
-  "الأحزاب",
-  "سبأ",
-  "فاطر",
-  "يس",
-  "الصافات",
-  "ص",
-  "الزمر",
-  "غافر",
-  "فصلت",
-  "الشورى",
-  "الزخرف",
-  "الدخان",
-  "الجاثية",
-  "الأحقاف",
-  "محمد",
-  "الفتح",
-  "الحجرات",
-  "ق",
-  "الذاريات",
-  "الطور",
-  "النجم",
-  "القمر",
-  "الرحمن",
-  "الواقعة",
-  "الحديد",
-  "المجادلة",
-  "الحشر",
-  "الممتحنة",
-  "الصف",
-  "الجمعة",
-  "المنافقون",
-  "التغابن",
-  "الطلاق",
-  "التحريم",
-  "الملك",
-  "القلم",
-  "الحاقة",
-  "المعارج",
-  "نوح",
-  "الجن",
-  "المزمل",
-  "المدثر",
-  "القيامة",
-  "الإنسان",
-  "المرسلات",
-  "النبأ",
-  "النازعات",
-  "عبس",
-  "التكوير",
-  "الانفطار",
-  "المطففين",
-  "الانشقاق",
-  "البروج",
-  "الطارق",
-  "الأعلى",
-  "الغاشية",
-  "الفجر",
-  "البلد",
-  "الشمس",
-  "الليل",
-  "الضحى",
-  "الشرح",
-  "التين",
-  "العلق",
-  "القدر",
-  "البينة",
-  "الزلزلة",
-  "العاديات",
-  "القارعة",
-  "التكاثر",
-  "العصر",
-  "الهمزة",
-  "الفيل",
-  "قريش",
-  "الماعون",
-  "الكوثر",
-  "الكافرون",
-  "النصر",
-  "المسد",
-  "الإخلاص",
-  "الفلق",
-  "الناس",
-];
 
 function normalizeSurahName(name) {
   return String(name)
@@ -186,13 +70,7 @@ function cleanAyahText(text) {
 // ==========================================
 async function getAyahData(ayahItem, reciterIndex = 0, retries = 3) {
   try {
-    const reciters = [
-      "ar.alafasy",
-      "ar.mahermuaiqly",
-      "ar.abdulbasitmurattal",
-      "ar.minshawi",
-    ];
-    const reciter = reciters[reciterIndex % reciters.length];
+    const reciter = RECITERS[reciterIndex % RECITERS.length];
     console.log(`   🎙️ القارئ: ${reciter}`);
 
     const surahNumber = getSurahNumber(ayahItem.surah);
@@ -371,9 +249,9 @@ async function generateOutroImage(browser) {
             </style>
         </head>
         <body>
-            <div class="app-name">تطبيق اقرأ</div>
-            <div class="slogan">رفيقك لختم القرآن</div>
-            <div class="cta">✨ حمل التطبيق الآن من البايو ✨</div>
+            <div class="app-name">${OUTRO_TEXT.appName}</div>
+            <div class="slogan">${OUTRO_TEXT.slogan}</div>
+            <div class="cta">${OUTRO_TEXT.cta}</div>
         </body>
         </html>
     `;
@@ -403,7 +281,6 @@ async function downloadAndMergeAudio(audioUrls, outputPath) {
     return;
   }
 
-  // في حالة وجود آيتين أو أكثر: نحمل كل جزء ثم ندمجهم بـ FFmpeg
   const partFiles = [];
   for (let i = 0; i < audioUrls.length; i++) {
     const partPath = path.join(__dirname, `audio_part_${i}.mp3`);
@@ -432,7 +309,6 @@ async function downloadAndMergeAudio(audioUrls, outputPath) {
       .on("error", reject);
   });
 
-  // تنظيف ملفات الصوت الجزئية
   [...partFiles, audioListPath].forEach((f) => {
     if (fs.existsSync(f)) fs.unlinkSync(f);
   });
@@ -671,6 +547,7 @@ async function runAutomation(
   currentAyahItem,
   videoIndex = 0,
   reciterIndex = 0,
+  { tiktokOnly = false } = {},
 ) {
   const tempVideo = path.join(__dirname, "temp_nature.mp4");
   const ayahImage = path.join(__dirname, "ayah_overlay.png");
@@ -687,9 +564,12 @@ async function runAutomation(
     const browser = await puppeteer.launch({
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
     });
-    await generateAyahImage(ayahInfo, browser);
-    await generateOutroImage(browser);
-    await browser.close();
+    try {
+      await generateAyahImage(ayahInfo, browser);
+      await generateOutroImage(browser);
+    } finally {
+      await browser.close();
+    }
 
     await downloadAndMergeAudio(ayahInfo.audioUrls, audioPath);
     const duration = await getAudioDuration(audioPath);
@@ -719,39 +599,43 @@ async function runAutomation(
 
     const rangeStr = ayahInfo.captionRange || ayahInfo.numberInSurah;
     const ayahLabel = String(rangeStr).includes("-") ? "الآيات" : "آية";
-    const captionText = `﴿ ${ayahInfo.surahName} - ${ayahLabel} ${rangeStr} ﴾\n\nتطبيق اقرأ - رفيقك لختم القرآن 📖\n✨ حمل التطبيق الآن مجاناً من الرابط في البايو ✨\n\n#قرآن #تطبيق_اقرأ #تلاوة #قرآن_كريم`;
+    const captionText = `﴿ ${ayahInfo.surahName} - ${ayahLabel} ${rangeStr} ﴾\n\n${CAPTION_CONFIG.description}\n${CAPTION_CONFIG.cta}\n\n${CAPTION_CONFIG.hashtags}`;
 
     // ==========================================
     // 7. النشر على فيسبوك وإنستجرام عبر Make.com (مستقل تماماً)
     // ==========================================
     let makeSucceeded = false;
-    console.log("7. جاري إرسال البيانات إلى Make.com (فيسبوك وإنستجرام)...");
-    try {
-      const webhookUrl = (process.env.MAKE_WEBHOOK_URL || "").trim();
-      if (!webhookUrl) {
-        throw new Error(
-          "المتغير MAKE_WEBHOOK_URL مش موجود. ضيفه في GitHub Secrets.",
+    if (tiktokOnly) {
+      console.log("⏭️ [Make] تم التخطي (وضع التجربة على تيك توك فقط).");
+    } else {
+      console.log("7. جاري إرسال البيانات إلى Make.com (فيسبوك وإنستجرام)...");
+      try {
+        const webhookUrl = (process.env.MAKE_WEBHOOK_URL || "").trim();
+        if (!webhookUrl) {
+          throw new Error(
+            "المتغير MAKE_WEBHOOK_URL مش موجود. ضيفه في GitHub Secrets.",
+          );
+        }
+
+        const payload = { videoUrl: directUrl, caption: captionText };
+        if (process.env.MAKE_WEBHOOK_SECRET) {
+          payload.secret = process.env.MAKE_WEBHOOK_SECRET.trim();
+        }
+
+        const webhookRes = await axios.post(webhookUrl, payload, {
+          headers: { "Content-Type": "application/json" },
+          timeout: 60000,
+        });
+        console.log(
+          `   📨 رد Make: ${webhookRes.status} ${String(webhookRes.data).slice(0, 100)}`,
+        );
+        console.log("✅ [Make] تم إرسال الرابط لفيسبوك وإنستجرام بنجاح!");
+        makeSucceeded = true;
+      } catch (makeErr) {
+        console.error(
+          `⚠️ [Make] فشل الإرسال لفيسبوك وإنستجرام (لن يؤثر على تيك توك): ${makeErr.message}`,
         );
       }
-
-      const payload = { videoUrl: directUrl, caption: captionText };
-      if (process.env.MAKE_WEBHOOK_SECRET) {
-        payload.secret = process.env.MAKE_WEBHOOK_SECRET.trim();
-      }
-
-      const webhookRes = await axios.post(webhookUrl, payload, {
-        headers: { "Content-Type": "application/json" },
-        timeout: 60000,
-      });
-      console.log(
-        `   📨 رد Make: ${webhookRes.status} ${String(webhookRes.data).slice(0, 100)}`,
-      );
-      console.log("✅ [Make] تم إرسال الرابط لفيسبوك وإنستجرام بنجاح!");
-      makeSucceeded = true;
-    } catch (makeErr) {
-      console.error(
-        `⚠️ [Make] فشل الإرسال لفيسبوك وإنستجرام (لن يؤثر على تيك توك): ${makeErr.message}`,
-      );
     }
 
     // ==========================================
@@ -771,16 +655,14 @@ async function runAutomation(
     }
 
     console.log(
-      `📊 ملخص النشر — Make (فيسبوك/إنستجرام): ${makeSucceeded ? "✅ نجح" : "❌ فشل"} | TikTok (Buffer): ${tiktokSucceeded ? "✅ نجح" : "⏭️ لم يُنشر/فشل"}`,
+      `📊 ملخص النشر — Make (فيسبوك/إنستجرام): ${tiktokOnly ? "⏭️ متخطّى" : makeSucceeded ? "✅ نجح" : "❌ فشل"} | TikTok (Buffer): ${tiktokSucceeded ? "✅ نجح" : "⏭️ لم يُنشر/فشل"}`,
     );
 
-    // نعتبر الدورة ناجحة ويتم تحديث العداد لو منصة واحدة على الأقل نجحت
     return makeSucceeded || tiktokSucceeded;
   } catch (error) {
     console.error("❌ حدث خطأ أثناء تجهيز الفيديو:", error.message);
     return false;
   } finally {
-    // تنظيف الملفات المؤقتة دائماً
     [tempVideo, ayahImage, outroImage, audioPath, finalVideo].forEach(
       (file) => {
         if (fs.existsSync(file)) fs.unlinkSync(file);
@@ -790,208 +672,8 @@ async function runAutomation(
 }
 
 // ==========================================
-// 7. مصفوفة الآيات اليومية ومتابعة النشر
+// 7. متابعة عداد الأيام والتشغيل
 // ==========================================
-const dailyAyahs = [
-  // 🌸 آيات الطمأنينة والتفاؤل (تريند السوشيال ميديا)
-  {
-    text: "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا * إِنَّ مَعَ الْعُسْرِ يُسْرًا",
-    surah: "الشرح",
-    number: "5-6",
-  },
-  {
-    text: "وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰ",
-    surah: "الضحى",
-    number: "5",
-  },
-  {
-    text: "وَاصْبِرْ لِحُكْمِ رَبِّكَ فَإِنَّكَ بِأَعْيُنِنَا",
-    surah: "الطور",
-    number: "48",
-  },
-  { text: "لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا", surah: "التوبة", number: "40" },
-  {
-    text: "فَاسْتَجَبْنَا لَهُ وَنَجَّيْنَاهُ مِنَ الْغَمِّ ۚ وَكَذَٰلِكَ نُنجِي الْمُؤْمِنِينَ",
-    surah: "الأنبياء",
-    number: "88",
-  },
-  {
-    text: "سَيَجْعَلُ اللَّهُ بَعْدَ عُسْرٍ يُسْرًا",
-    surah: "الطلاق",
-    number: "7",
-  },
-  {
-    text: "قَالَ لَا تَخَافَا ۖ إِنَّنِي مَعَكُمَا أَسْمَعُ وَأَرَىٰ",
-    surah: "طه",
-    number: "46",
-  },
-  { text: "وَلَا تَيْأَسُوا مِن رَّوْحِ اللَّهِ", surah: "يوسف", number: "87" },
-  {
-    text: "إِنَّمَا أَشْكُو بَثِّي وَحُزْنِي إِلَى اللَّهِ",
-    surah: "يوسف",
-    number: "86",
-  },
-  {
-    text: "فَصَبْرٌ جَمِيلٌ ۖ وَاللَّهُ الْمُسْتَعَانُ",
-    surah: "يوسف",
-    number: "18",
-  },
-  {
-    text: "وَهُوَ الَّذِي يُنَزِّلُ الْغَيْثَ مِن بَعْدِ مَا قَنَطُوا وَيَنشُرُ رَحْمَتَهُ",
-    surah: "الشورى",
-    number: "28",
-  },
-
-  // 🕊️ آيات السكينة والجبر (إضافات جديدة)
-  {
-    text: "قُل لَّن يُصِيبَنَا إِلَّا مَا كَتَبَ اللَّهُ لَنَا هُوَ مَوْلَانَا ۚ وَعَلَى اللَّهِ فَلْيَتَوَكَّلِ الْمُؤْمِنُونَ",
-    surah: "التوبة",
-    number: "51",
-  },
-  { text: "وَمَا كَانَ رَبُّكَ نَسِيًّا", surah: "مريم", number: "64" },
-  { text: "إِنَّ مَعِيَ رَبِّي سَيَهْدِينِ", surah: "الشعراء", number: "62" },
-  {
-    text: "وَاللَّهُ يَعْلَمُ وَأَنتُمْ لَا تَعْلَمُونَ",
-    surah: "البقرة",
-    number: "216",
-  },
-  {
-    text: "وَاصْبِرْ فَإِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ",
-    surah: "هود",
-    number: "115",
-  },
-  {
-    text: "وَلَا تَخَافِي وَلَا تَحْزَنِي ۖ إِنَّا رَادُّوهُ إِلَيْكِ",
-    surah: "القصص",
-    number: "7",
-  },
-  {
-    text: "وَنَحْنُ أَقْرَبُ إِلَيْهِ مِنْ حَبْلِ الْوَرِيدِ",
-    surah: "ق",
-    number: "16",
-  },
-
-  // 🤲 آيات الدعاء والاستجابة
-  {
-    text: "وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ",
-    surah: "غافر",
-    number: "60",
-  },
-  {
-    text: "وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ ۖ أُجِيبُ دَعْوَةَ الدَّاعِ إِذَا دَعَانِ",
-    surah: "البقرة",
-    number: "186",
-  },
-  {
-    text: "أَمَّن يُجِيبُ الْمُضْطَرَّ إِذَا دَعَاهُ وَيَكْشِفُ السُّوءَ",
-    surah: "النمل",
-    number: "62",
-  },
-  {
-    text: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
-    surah: "البقرة",
-    number: "201",
-  },
-  { text: "إِنَّ رَبِّي قَرِيبٌ مُّجِيبٌ", surah: "هود", number: "61" },
-
-  // 🛡️ آيات التوكل واليقين
-  {
-    text: "وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا * وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ",
-    surah: "الطلاق",
-    number: "2-3",
-  },
-  {
-    text: "وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ",
-    surah: "الطلاق",
-    number: "3",
-  },
-  {
-    text: "وَأُفَوِّضُ أَمْرِي إِلَى اللَّهِ ۚ إِنَّ اللَّهَ بَصِيرٌ بِالْعِبَادِ",
-    surah: "غافر",
-    number: "44",
-  },
-  {
-    text: "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ",
-    surah: "آل عمران",
-    number: "173",
-  },
-  {
-    text: "وَتَوَكَّلْ عَلَى الْحَيِّ الَّذِي لَا يَمُوتُ",
-    surah: "الفرقان",
-    number: "58",
-  },
-  {
-    text: "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا",
-    surah: "البقرة",
-    number: "286",
-  },
-  {
-    text: "إِنَّ اللَّهَ يُحِبُّ الْمُتَوَكِّلِينَ",
-    surah: "آل عمران",
-    number: "159",
-  },
-
-  // 💡 آيات الإرشادات والأخلاق (التعامل مع الناس)
-  { text: "وَقُولُوا لِلنَّاسِ حُسْنًا", surah: "البقرة", number: "83" },
-  {
-    text: "خُذِ الْعَفْوَ وَأْمُرْ بِالْعُرْفِ وَأَعْرِضْ عَنِ الْجَاهِلِينَ",
-    surah: "الأعراف",
-    number: "199",
-  },
-  {
-    text: "ادْفَعْ بِالَّتِي هِيَ أَحْسَنُ فَإِذَا الَّذِي بَيْنَكَ وَبَيْنَهُ عَدَاوَةٌ كَأَنَّهُ وَلِيٌّ حَمِيمٌ",
-    surah: "فصلت",
-    number: "34",
-  },
-  {
-    text: "وَعِبَادُ الرَّحْمَٰنِ الَّذِينَ يَمْشُونَ عَلَى الْأَرْضِ هَوْنًا وَإِذَا خَاطَبَهُمُ الْجَاهِلُونَ قَالُوا سَلَامًا",
-    surah: "الفرقان",
-    number: "63",
-  },
-  {
-    text: "يَا أَيُّهَا الَّذِينَ آمَنُوا اجْتَنِبُوا كَثِيرًا مِّنَ الظَّنِّ إِنَّ بَعْضَ الظَّنِّ إِثْمٌ",
-    surah: "الحجرات",
-    number: "12",
-  },
-  {
-    text: "وَلَا تُصَعِّرْ خَدَّكَ لِلنَّاسِ وَلَا تَمْشِ فِي الْأَرْضِ مَرَحًا",
-    surah: "لقمان",
-    number: "18",
-  },
-
-  // 💖 آيات الرحمة والمغفرة والذكر
-  {
-    text: "قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ",
-    surah: "الزمر",
-    number: "53",
-  },
-  {
-    text: "وَمَا كَانَ اللَّهُ مُعَذِّبَهُمْ وَهُمْ يَسْتَغْفِرُونَ",
-    surah: "الأنفال",
-    number: "33",
-  },
-  {
-    text: "وَرَحْمَتِي وَسِعَتْ كُلَّ شَيْءٍ",
-    surah: "الأعراف",
-    number: "156",
-  },
-  {
-    text: "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
-    surah: "الرعد",
-    number: "28",
-  },
-  {
-    text: "فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ",
-    surah: "البقرة",
-    number: "152",
-  },
-  {
-    text: "إِنَّ اللَّهَ وَمَلَائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ ۚ يَا أَيُّهَا الَّذِينَ آمَنُوا صَلُّوا عَلَيْهِ وَسَلِّمُوا تَسْلِيمًا",
-    surah: "الأحزاب",
-    number: "56",
-  },
-];
-
 const ayahTrackerFile = path.join(__dirname, "current_ayah_index.txt");
 
 function getDayCounter() {
@@ -1007,33 +689,38 @@ function saveDayCounter(counter) {
 }
 
 async function runDailyTask() {
-  const dayCounter = getDayCounter();
-  const ayahIndex = dayCounter % dailyAyahs.length;
-  const cycle = Math.floor(dayCounter / dailyAyahs.length);
-  const currentAyahItem = dailyAyahs[ayahIndex];
+  const tiktokOnly =
+    String(process.env.TIKTOK_ONLY || "").toLowerCase() === "true";
 
-  //const rotationIndex = dayCounter + cycle;
+  const dayCounter = getDayCounter();
+  const ayahIndex = dayCounter % DAILY_AYAHS.length;
+  const cycle = Math.floor(dayCounter / DAILY_AYAHS.length);
+  const currentAyahItem = DAILY_AYAHS[ayahIndex];
 
   console.log(
-    `\n🚀 بدء دورة النشر: اليوم ${ayahIndex + 1} من ${dailyAyahs.length} | الدورة رقم ${cycle + 1} | العداد الكلي: ${dayCounter}`,
+    `\n🚀 بدء دورة النشر: اليوم ${ayahIndex + 1} من ${DAILY_AYAHS.length} | الدورة رقم ${cycle + 1} | العداد الكلي: ${dayCounter}${tiktokOnly ? " | 🧪 وضع تيك توك فقط" : ""}`,
   );
   console.log(
     `📖 الآية المختارة: سورة ${currentAyahItem.surah} (${currentAyahItem.number})`,
   );
 
   const videoIndex = dayCounter + cycle;
-
-  // مؤشر القارئ بيزيد 1 إضافي كل 4 أيام وكل 20 يوم عشان يكسر التكرار مع الفيديوهات
   const reciterIndex = dayCounter + Math.floor(dayCounter / 4) + cycle;
 
   const success = await runAutomation(
     currentAyahItem,
     videoIndex,
     reciterIndex,
+    { tiktokOnly },
   );
+
   if (success) {
-    saveDayCounter(dayCounter);
-    console.log(`✅ تم إنجاز النشر، وحفظ المؤشر لليوم التالي بنجاح تام.`);
+    if (tiktokOnly) {
+      console.log("🧪 وضع التجربة (تيك توك فقط): لم يتم تعديل عداد الآيات.");
+    } else {
+      saveDayCounter(dayCounter);
+      console.log(`✅ تم إنجاز النشر، وحفظ المؤشر لليوم التالي بنجاح تام.`);
+    }
   } else {
     process.exitCode = 1;
   }
