@@ -44,7 +44,7 @@ async function publishToTikTok(videoUrl, caption) {
       schedulingType: "automatic",
       mode: "shareNow",
       assets: {
-        videos: [{ url: videoUrl }],
+        video: { url: videoUrl },
       },
     },
   };
