@@ -6,6 +6,7 @@ const fs = require("fs");
 const ffmpeg = require("fluent-ffmpeg");
 const ffmpegStatic = require("ffmpeg-static");
 const ffprobeStatic = require("ffprobe-static");
+const { publishToTikTok } = require("./tiktokPublisher");
 
 // تعريف مسارات أدوات المونتاج
 ffmpeg.setFfmpegPath(ffmpegStatic);
@@ -664,7 +665,7 @@ async function uploadVideo(filePath) {
 }
 
 // ==========================================
-// 6. تشغيل الدورة بالكامل
+// 6. تشغيل الدورة بالكامل (مع فصل تام بين Make وتيك توك)
 // ==========================================
 async function runAutomation(
   currentAyahItem,
@@ -716,42 +717,75 @@ async function runAutomation(
     const directUrl = await uploadVideo(finalVideo);
     console.log("✅ تم الرفع، الرابط:", directUrl);
 
-    console.log("7. جاري إرسال البيانات إلى Make.com...");
     const rangeStr = ayahInfo.captionRange || ayahInfo.numberInSurah;
     const ayahLabel = String(rangeStr).includes("-") ? "الآيات" : "آية";
     const captionText = `﴿ ${ayahInfo.surahName} - ${ayahLabel} ${rangeStr} ﴾\n\nتطبيق اقرأ - رفيقك لختم القرآن 📖\n✨ حمل التطبيق الآن مجاناً من الرابط في البايو ✨\n\n#قرآن #تطبيق_اقرأ #تلاوة #قرآن_كريم`;
 
-    const webhookUrl = (process.env.MAKE_WEBHOOK_URL || "").trim();
-    if (!webhookUrl) {
-      throw new Error(
-        "المتغير MAKE_WEBHOOK_URL مش موجود. ضيفه في GitHub Secrets.",
+    // ==========================================
+    // 7. النشر على فيسبوك وإنستجرام عبر Make.com (مستقل تماماً)
+    // ==========================================
+    let makeSucceeded = false;
+    console.log("7. جاري إرسال البيانات إلى Make.com (فيسبوك وإنستجرام)...");
+    try {
+      const webhookUrl = (process.env.MAKE_WEBHOOK_URL || "").trim();
+      if (!webhookUrl) {
+        throw new Error(
+          "المتغير MAKE_WEBHOOK_URL مش موجود. ضيفه في GitHub Secrets.",
+        );
+      }
+
+      const payload = { videoUrl: directUrl, caption: captionText };
+      if (process.env.MAKE_WEBHOOK_SECRET) {
+        payload.secret = process.env.MAKE_WEBHOOK_SECRET.trim();
+      }
+
+      const webhookRes = await axios.post(webhookUrl, payload, {
+        headers: { "Content-Type": "application/json" },
+        timeout: 60000,
+      });
+      console.log(
+        `   📨 رد Make: ${webhookRes.status} ${String(webhookRes.data).slice(0, 100)}`,
+      );
+      console.log("✅ [Make] تم إرسال الرابط لفيسبوك وإنستجرام بنجاح!");
+      makeSucceeded = true;
+    } catch (makeErr) {
+      console.error(
+        `⚠️ [Make] فشل الإرسال لفيسبوك وإنستجرام (لن يؤثر على تيك توك): ${makeErr.message}`,
       );
     }
 
-    const payload = { videoUrl: directUrl, caption: captionText };
-    if (process.env.MAKE_WEBHOOK_SECRET) {
-      payload.secret = process.env.MAKE_WEBHOOK_SECRET.trim();
+    // ==========================================
+    // 8. النشر على تيك توك عبر Buffer API (مستقل تماماً)
+    // ==========================================
+    let tiktokSucceeded = false;
+    console.log("8. جاري النشر على تيك توك عبر Buffer...");
+    try {
+      const tiktokRes = await publishToTikTok(directUrl, captionText);
+      if (tiktokRes && !tiktokRes.skipped) {
+        tiktokSucceeded = true;
+      }
+    } catch (tiktokErr) {
+      console.error(
+        `⚠️ [TikTok/Buffer] فشل النشر على تيك توك (لن يؤثر على فيسبوك وإنستجرام): ${tiktokErr.message}`,
+      );
     }
 
-    const webhookRes = await axios.post(webhookUrl, payload, {
-      headers: { "Content-Type": "application/json" },
-      timeout: 60000,
-    });
     console.log(
-      `   📨 رد Make: ${webhookRes.status} ${String(webhookRes.data).slice(0, 100)}`,
+      `📊 ملخص النشر — Make (فيسبوك/إنستجرام): ${makeSucceeded ? "✅ نجح" : "❌ فشل"} | TikTok (Buffer): ${tiktokSucceeded ? "✅ نجح" : "⏭️ لم يُنشر/فشل"}`,
     );
-    console.log("✅ تم إرسال الرابط إلى Make بنجاح!");
 
+    // نعتبر الدورة ناجحة ويتم تحديث العداد لو منصة واحدة على الأقل نجحت
+    return makeSucceeded || tiktokSucceeded;
+  } catch (error) {
+    console.error("❌ حدث خطأ أثناء تجهيز الفيديو:", error.message);
+    return false;
+  } finally {
+    // تنظيف الملفات المؤقتة دائماً
     [tempVideo, ayahImage, outroImage, audioPath, finalVideo].forEach(
       (file) => {
         if (fs.existsSync(file)) fs.unlinkSync(file);
       },
     );
-
-    return true;
-  } catch (error) {
-    console.error("❌ حدث خطأ:", error.message);
-    return false;
   }
 }
 
